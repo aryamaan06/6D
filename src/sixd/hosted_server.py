@@ -7,6 +7,7 @@ is used for authentication, origin checks, client identity or security decisions
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import gzip
 from hashlib import sha256
 from http.cookies import SimpleCookie, CookieError
 from http.server import ThreadingHTTPServer
@@ -281,13 +282,30 @@ class HostedHandler(WorkspaceHandler):
         super().setup()
         self.connection.settimeout(15)
 
-    def _reply(self, status, body, content_type='application/json; charset=utf-8', *, filename=None):
+    def _reply(self, status, body, content_type='application/json; charset=utf-8', *, filename=None, cache_control='no-store', compressed_body=None):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=True, allow_nan=False).encode('utf-8')
+        cookie = getattr(self, '_set_cookie', None)
+        if cookie is not None:
+            cache_control = 'no-store'
+        use_gzip = False
+        if (compressed_body is None and len(body) >= 1024
+                and any(t in content_type for t in ('json', 'text/', 'javascript', 'css'))):
+            accept = self.headers.get('Accept-Encoding', '') if hasattr(self, 'headers') and self.headers else ''
+            if 'gzip' in accept.lower():
+                compressed_body = gzip.compress(body, compresslevel=5)
+        if compressed_body is not None and len(compressed_body) < len(body):
+            accept = self.headers.get('Accept-Encoding', '') if hasattr(self, 'headers') and self.headers else ''
+            if 'gzip' in accept.lower():
+                body = compressed_body
+                use_gzip = True
         self.send_response(status)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(body)))
-        self.send_header('Cache-Control', 'no-store')
+        if use_gzip:
+            self.send_header('Content-Encoding', 'gzip')
+            self.send_header('Vary', 'Accept-Encoding')
+        self.send_header('Cache-Control', cache_control)
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'no-referrer')
         self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
@@ -295,7 +313,6 @@ class HostedHandler(WorkspaceHandler):
             self.send_header('Strict-Transport-Security', 'max-age=31536000')
         if filename:
             self.send_header('Content-Disposition', 'attachment; filename="' + filename + '"')
-        cookie = getattr(self, '_set_cookie', None)
         if cookie is not None:
             self.send_header('Set-Cookie', cookie)
             self._set_cookie = None
@@ -362,6 +379,11 @@ class HostedHandler(WorkspaceHandler):
         if not self._local_request():
             return
         route, _ = self._query()
+        if method == 'GET' and route == '/health':
+            status = build_status()
+            self._reply(200, {'service': 'sixd-hosted-judge', 'mode': 'hosted_judge',
+                             'build_id': status['build_id'], 'restart_required': status['restart_required']})
+            return
         manager = self._hosted.manager
         session = manager.session(self._cookie())
         if session is None and self._hosted.config.open_access:
@@ -369,11 +391,6 @@ class HostedHandler(WorkspaceHandler):
             if token is not None:
                 self._set_session(token)
                 session = manager.session(token)
-        if method == 'GET' and route == '/health':
-            status = build_status()
-            self._reply(200, {'service': 'sixd-hosted-judge', 'mode': 'hosted_judge',
-                             'build_id': status['build_id'], 'restart_required': status['restart_required']})
-            return
         if method == 'GET' and route == '/api/hosted/status':
             if session is not None:
                 manager.admit(session, method)

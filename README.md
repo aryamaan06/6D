@@ -1,7 +1,7 @@
 # 6D: Autonomous Mission Assurance for Space Systems
 
 > **Built for the Nebius x NVIDIA Global AI Hackathon — Best Apps & Agents Track**  
-> **[Devpost Submission](https://devpost.com/software/all-in-zoi8v0) · [Live Demo](https://sixthdimension.centralindia.cloudapp.azure.com) · [YouTube Walkthrough](https://youtu.be/XVonImFYLSc)**
+> **[Devpost Submission](https://devpost.com/software/all-in-zoi8v0) · [Live Demo](https://sixd-demo.onrender.com) · [YouTube Walkthrough](https://youtu.be/XVonImFYLSc)**
 
 **Change a space-system design. See which engineering conclusions need rechecking.**
 
@@ -29,8 +29,8 @@ User Parameter Edit (Interactive UI)
 
 ## Try the live demo
 
-**Live hosted application:** [https://sixthdimension.centralindia.cloudapp.azure.com](https://sixthdimension.centralindia.cloudapp.azure.com)  
-**Access:** Open access (no login barrier). Each visitor receives an isolated, persistent session with pre-calculated rocket telemetry. Native HTTPS is provisioned automatically.
+**Live hosted application:** [https://sixd-demo.onrender.com](https://sixd-demo.onrender.com)  
+**Access:** Open access (no login barrier). Each visitor receives an isolated session with pre-calculated rocket telemetry. *(Hosted on Render's free tier; first load after inactivity can take ~30–60 seconds to wake up.)*
 
 1. Open the URL directly in your browser.
 2. Explore the **Constructed rocket review** with its 3D interactive vehicle canvas, mass properties, and 6 subsystem disciplines.

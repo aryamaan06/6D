@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import gzip
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -151,22 +152,59 @@ class WorkspaceHTTPServer(WorkspaceRuntime, ThreadingHTTPServer):
         ThreadingHTTPServer.__init__(self, address, WorkspaceHandler)
 
 
+_ASSET_CACHE: dict[str, tuple[int, int, bytes, bytes]] = {}
+_ASSET_LOCK = threading.Lock()
+
+
+def _load_asset(path: Path) -> tuple[bytes, bytes]:
+    stat = path.stat()
+    key = str(path)
+    with _ASSET_LOCK:
+        cached = _ASSET_CACHE.get(key)
+        if cached and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
+            return cached[2], cached[3]
+    raw = path.read_bytes()
+    compressed = gzip.compress(raw, compresslevel=6) if len(raw) >= 1024 else raw
+    with _ASSET_LOCK:
+        _ASSET_CACHE[key] = (stat.st_mtime_ns, stat.st_size, raw, compressed)
+    return raw, compressed
+
+
 class WorkspaceHandler(BaseHTTPRequestHandler):
     server_version = "6DLocal/1"
 
-    def _reply(self, status, body, content_type="application/json; charset=utf-8", *, filename=None):
+    def _reply(self, status, body, content_type="application/json; charset=utf-8", *, filename=None, cache_control="no-store", compressed_body=None):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=True, allow_nan=False).encode("utf-8")
+        use_gzip = False
+        if (compressed_body is None and len(body) >= 1024
+                and any(t in content_type for t in ("json", "text/", "javascript", "css"))):
+            accept = self.headers.get("Accept-Encoding", "") if hasattr(self, "headers") and self.headers else ""
+            if "gzip" in accept.lower():
+                compressed_body = gzip.compress(body, compresslevel=5)
+        if compressed_body is not None and len(compressed_body) < len(body):
+            accept = self.headers.get("Accept-Encoding", "") if hasattr(self, "headers") and self.headers else ""
+            if "gzip" in accept.lower():
+                body = compressed_body
+                use_gzip = True
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Cache-Control", cache_control)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         if filename:
             self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.end_headers()
         self.wfile.write(body)
+
+    def _reply_asset(self, path: Path, content_type: str, *, cache_control: str = "public, max-age=3600"):
+        raw, compressed = _load_asset(path)
+        self._reply(200, raw, content_type, cache_control=cache_control,
+                    compressed_body=compressed if any(t in content_type for t in ("text/", "javascript", "css")) else None)
 
     def _error(self, status, message):
         self._reply(status, {"error": message})
@@ -310,15 +348,15 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                     raise ConflictError("Application code changed. Restart 6D before loading the connected review.")
                 self._reply(200, self.server.review_workspace.summary(self._one(query, "project_id"), self._revision(self._one(query, "revision"))))
             elif route in FONT_ASSETS:
-                self._reply(200, (WEB / route[1:]).read_bytes(), FONT_ASSETS[route])
+                self._reply_asset(WEB / route[1:], FONT_ASSETS[route], cache_control="public, max-age=86400")
             elif route in {"/disclosure-scroll.js", "/assistant-conversation.js", "/assistant-conversation.css", "/assistant-attachments.js", "/assistant-attachments.css", "/workspace-sidebar.js", "/assistant-context.js", "/source-targets.js", "/rocket-renderer.js", "/rocket-assistant.js", "/rocket-assistant.css", "/overlay-dismiss.js", "/owner-settings.js", "/clarity.css", "/workspace-navigation.js", "/workspace-shell.js", "/navigation.css", "/typography.css", "/review-workspace.js", "/review-workspace.css", "/units.js", "/connected-review.css", "/guided-ascent.js", "/guided-ascent.css", "/staged-ascent.js", "/staged-ascent.css"}:
                 path = WEB / route[1:]
-                self._reply(200, path.read_bytes(), "application/javascript; charset=utf-8" if path.suffix == ".js" else "text/css; charset=utf-8")
+                self._reply_asset(path, "application/javascript; charset=utf-8" if path.suffix == ".js" else "text/css; charset=utf-8")
             elif route == "/api/envelopes/summary":
                 self._reply(200, self.server.scenarios.envelope_summary(self._one(query, "project_id"), self._revision(self._one(query, "revision"))))
             elif route in {"/envelopes.js", "/envelopes.css"}:
                 path = WEB / route[1:]
-                self._reply(200, path.read_bytes(), "application/javascript; charset=utf-8" if path.suffix == ".js" else "text/css; charset=utf-8")
+                self._reply_asset(path, "application/javascript; charset=utf-8" if path.suffix == ".js" else "text/css; charset=utf-8")
             elif route == "/api/scenarios":
                 self._reply(200, self.server.scenarios.list(self._one(query, "project_id"),
                     self._revision(self._one(query, "revision"))))
@@ -357,7 +395,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 self._reply(200, detail, filename=f"6d-ai-qualification-{detail['qualification_id']}.json")
             elif route in {"/ai-quality.js", "/ai-quality.css", "/hosted-mode.js", "/hosted-mode.css"}:
                 path = WEB / route[1:]
-                self._reply(200, path.read_bytes(), "text/javascript; charset=utf-8" if path.suffix == ".js" else "text/css; charset=utf-8")
+                self._reply_asset(path, "text/javascript; charset=utf-8" if path.suffix == ".js" else "text/css; charset=utf-8")
             elif route == "/api/ultra-diagnostic/status":
                 self._reply(200, self.server.ultra_diagnostic.status())
             elif route == "/api/evidence-evaluation/status":
@@ -418,13 +456,13 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                     self._reply(200, exported, filename=f"6d-{identity}-r{view['revision']}.json")
             elif route in {"/", "/index.html", "/workspace.css", "/workspace.js", "/review-guide.js", "/simulation.css", "/simulation.js", "/scenarios.css", "/scenarios.js", "/test-data.css", "/test-data.js", "/test-evidence.css", "/test-evidence.js", "/systems.css", "/systems.js", "/power-budget.css", "/power-budget.js", "/attitude.css", "/attitude.js", "/powered-flight.css", "/powered-flight.js", "/chains.css", "/chains.js", "/spreadsheet-intake.js", "/spreadsheet-intake.css", "/source-library.js", "/source-library.css", "/action-queue.js", "/action-queue.css", "/design-comparison.js", "/design-comparison.css", "/source-research.js", "/source-research.css", "/engineering-coverage.js", "/engineering-coverage.css", "/lucide.js"}:
                 if route in {"/", "/index.html"}:
-                    path, mime = WEB / "workspace.html", "text/html; charset=utf-8"
+                    self._reply_asset(WEB / "workspace.html", "text/html; charset=utf-8", cache_control="no-store")
                 elif route == "/lucide.js":
-                    path, mime = VENDOR, "text/javascript; charset=utf-8"
+                    self._reply_asset(VENDOR, "text/javascript; charset=utf-8")
                 else:
                     path = WEB / route.removeprefix("/")
                     mime = "text/css; charset=utf-8" if route.endswith(".css") else "text/javascript; charset=utf-8"
-                self._reply(200, path.read_bytes(), mime)
+                    self._reply_asset(path, mime)
             else:
                 self._error(404, "This workspace route is not available.")
         except ConflictError as error:
