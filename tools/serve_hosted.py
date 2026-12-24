@@ -41,8 +41,13 @@ def configured_server(environment, *, loopback_preview=False):
                 raise ValueError('Freeze and retire the previous ledger writer before confirming cumulative ledger handoff.')
             provider = LiveConfig.load(environment['SIXD_PROVIDER_CONFIG_FILE'])
             key = read_private_file(environment['SIXD_NEBIUS_API_KEY_FILE'], 16384).decode('utf-8').strip()
+            prior_file = environment.get('SIXD_PRIOR_BUDGET_FILE')
+            prior_usd_text = environment.get('SIXD_PRIOR_RESERVED_USD')
+            if (prior_file is None) == (prior_usd_text is None):
+                raise ValueError('Provide exactly one of SIXD_PRIOR_BUDGET_FILE or SIXD_PRIOR_RESERVED_USD.')
             factory = HostedRuntimeFactory(root, config=provider, api_key=key,
-                prior_budget_path=environment['SIXD_PRIOR_BUDGET_FILE'],
+                prior_budget_path=prior_file,
+                initial_reserved_usd=float(prior_usd_text) if prior_usd_text is not None else None,
                 daily_cap_usd=float(environment['SIXD_INFERENCE_DAILY_CAP_USD']),
                 session_cap_usd=float(environment['SIXD_INFERENCE_SESSION_CAP_USD']),
                 tavily_api_key=tavily_key, tavily_credit_limit=tavily_cap)

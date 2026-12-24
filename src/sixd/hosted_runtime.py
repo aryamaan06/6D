@@ -55,14 +55,15 @@ def carried_reservation(path, config):
 
 class HostedRuntimeFactory:
     def __init__(self, state_root, *, config=None, api_key=None, prior_budget_path=None,
-                 daily_cap_usd=None, session_cap_usd=None, transport=None,
-                 tavily_api_key=None, tavily_credit_limit=4125):
+                 initial_reserved_usd=None, daily_cap_usd=None, session_cap_usd=None,
+                 transport=None, tavily_api_key=None, tavily_credit_limit=4125):
         self.state_root = Path(state_root).resolve()
         self.config, self._key, self._transport, self.ledger = config, api_key, transport, None
         self._tavily_key = tavily_api_key
         self._tavily_credit_limit = tavily_credit_limit
         if config is None:
-            if any(x is not None for x in (api_key, prior_budget_path, daily_cap_usd, session_cap_usd, transport)):
+            if any(x is not None for x in (api_key, prior_budget_path, initial_reserved_usd,
+                                           daily_cap_usd, session_cap_usd, transport)):
                 raise ValueError('Live inference requires the complete explicit operator configuration.')
             return
         if (not isinstance(config, LiveConfig) or not valid_key(api_key)
@@ -70,9 +71,15 @@ class HostedRuntimeFactory:
                 or config.inference_profile != 'native_no_thinking'
                 or config.selection_protocol != 'forced_action_v1'):
             raise ValueError('Hosted inference settings must satisfy the established project protocol and approved allowance.')
-        if prior_budget_path is None:
+        if (prior_budget_path is None) == (initial_reserved_usd is None):
             raise ValueError('Live hosting requires the frozen cumulative ledger; existing usage cannot be reset.')
-        prior = carried_reservation(prior_budget_path, config)
+        if prior_budget_path is not None:
+            prior = carried_reservation(prior_budget_path, config)
+        else:
+            if (type(initial_reserved_usd) not in (int, float) or not math.isfinite(initial_reserved_usd)
+                    or not 0 <= initial_reserved_usd <= config.spend_cap_usd):
+                raise ValueError('The initial reserved amount must be a finite value within the approved cap.')
+            prior = float(initial_reserved_usd)
         self.ledger = HostedSpendLedger(self.state_root / 'hosted-budget.sqlite3',
             approval_id=config.approval_id, total_cap_usd=config.spend_cap_usd,
             daily_cap_usd=daily_cap_usd, session_cap_usd=session_cap_usd,
