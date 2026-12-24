@@ -29,7 +29,7 @@ class WorkspaceModelChoiceTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.folder = Path(self.temp.name)
         self.config = LiveConfig('https://api.tokenfactory.nebius.com/v1/',
-            'nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B', 'same-three-model-approval',
+            'nvidia/Nemotron-3_5-Lightning', 'same-three-model-approval',
             29.5, .06, .24, 2048, 45, 'native_no_thinking', 'forced_action_v1')
         self.path = self.folder / 'token-factory.json'
         self.path.write_text(json.dumps({**asdict(self.config), 'account_verified': True,
@@ -182,7 +182,7 @@ class WorkspaceModelChoiceHTTPTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT / 'work') as temporary:
             folder = Path(temporary)
             config = LiveConfig('https://api.tokenfactory.nebius.com/v1/',
-                'nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B', 'three-model-http-approval',
+                'nvidia/Nemotron-3_5-Lightning', 'three-model-http-approval',
                 29.5, .06, .24, 2048, 45, 'native_no_thinking', 'forced_action_v1')
             (folder / 'token-factory.json').write_text(json.dumps({**asdict(config),
                 'account_verified': True, 'model_license_reviewed': True, 'spend_approved': True}))

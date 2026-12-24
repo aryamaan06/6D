@@ -21,7 +21,7 @@ class QualityAPITests(unittest.TestCase):
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory(dir=ROOT / 'work')
         folder = Path(cls.temp.name)
-        config = LiveConfig('https://api.tokenfactory.nebius.com/v1/', 'nvidia/nemotron-3-super-120b-a12b',
+        config = LiveConfig('https://api.tokenfactory.nebius.com/v1/', 'nvidia/Nemotron-3.5-Super-VL',
             'quality-http-offline', 29.5, .3, .9, 2048, 45, 'native_no_thinking', 'forced_action_v1')
         (folder / 'token-factory.json').write_text(json.dumps({**asdict(config), 'account_verified': True,
             'model_license_reviewed': True, 'spend_approved': True}), encoding='utf-8')

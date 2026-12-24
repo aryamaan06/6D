@@ -56,8 +56,8 @@ test('model hints describe tasks without guaranteeing quality or triggering rout
 
 test('model choice labels are task guidance and never read an old browser preference',()=>{
   const unavailable=api(Object.defineProperty({},'localStorage',{get(){throw Error('No preference may select a model');}}));
-  assert.equal(unavailable.modelOptionLabel('nano'),'Nemotron 3 Nano — Quick explanations');
-  assert.equal(unavailable.modelOptionLabel('super'),'Nemotron 3 Super — Everyday review');
+  assert.equal(unavailable.modelOptionLabel('nano'),'Nemotron 3.5 Lightning — Quick explanations');
+  assert.equal(unavailable.modelOptionLabel('super'),'Nemotron 3.5 Super VL — Everyday review');
   assert.equal(unavailable.modelOptionLabel('ultra'),'Nemotron 3 Ultra — Deeper reasoning');
   for(const value of [null,'','unknown','toString','__proto__'])assert.equal(unavailable.modelOptionLabel(value),'Choose a model');
   assert.equal(unavailable.readModelPreference,undefined);assert.equal(unavailable.writeModelPreference,undefined);

@@ -25,7 +25,7 @@ class QualificationTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(dir=ROOT / 'work')
         self.addCleanup(self.temp.cleanup)
         self.folder = Path(self.temp.name)
-        self.config = LiveConfig('https://api.tokenfactory.nebius.com/v1/', 'nvidia/nemotron-3-super-120b-a12b',
+        self.config = LiveConfig('https://api.tokenfactory.nebius.com/v1/', 'nvidia/Nemotron-3.5-Super-VL',
             'qualification-offline-test', 29.5, .3, .9, 2048, 45, 'native_no_thinking', 'forced_action_v1')
         self.config_path = self.folder / 'token-factory.json'
         self.config_path.write_text(json.dumps({**asdict(self.config), 'account_verified': True,

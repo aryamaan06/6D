@@ -28,9 +28,9 @@ CASE_POLICY = "sixd.model-evaluation-case-policy.v2"
 BATCH_CAP_USD = 1.50
 BATCH_REQUESTS = 90
 CANDIDATES = (
-    {"id": "nano", "label": "Nemotron 3 Nano", "model": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B",
+    {"id": "nano", "label": "Nemotron 3.5 Lightning", "model": "nvidia/Nemotron-3_5-Lightning",
      "input_usd_per_million": 0.06, "output_usd_per_million": 0.24, "per_case_cap_usd": 0.10},
-    {"id": "super", "label": "Nemotron 3 Super", "model": "nvidia/nemotron-3-super-120b-a12b",
+    {"id": "super", "label": "Nemotron 3.5 Super VL", "model": "nvidia/Nemotron-3.5-Super-VL",
      "input_usd_per_million": 0.30, "output_usd_per_million": 0.90, "per_case_cap_usd": 0.20},
     {"id": "ultra", "label": "Nemotron 3 Ultra", "model": "nvidia/Nemotron-3-Ultra-550b-a55b",
      "input_usd_per_million": 1.00, "output_usd_per_million": 3.00, "per_case_cap_usd": 0.35},

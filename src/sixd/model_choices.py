@@ -24,10 +24,10 @@ def choice_id(model):
 
 def candidate(choice):
     if not isinstance(choice, str):
-        raise ProviderError("Choose Nano, Super or Ultra for this investigation.", code="configuration_error")
+        raise ProviderError("Choose Lightning, Super VL or Ultra for this investigation.", code="configuration_error")
     item = next((item for item in CANDIDATES if item["id"] == choice), None)
     if item is None:
-        raise ProviderError("Choose Nano, Super or Ultra for this investigation.", code="configuration_error")
+        raise ProviderError("Choose Lightning, Super VL or Ultra for this investigation.", code="configuration_error")
     return item
 
 

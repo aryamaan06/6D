@@ -1369,6 +1369,8 @@
   const investigationActive = record => ['queued','running'].includes(record.state);
   const dollars = value => typeof value==='number'&&Number.isFinite(value)?'$'+value.toFixed(4):'Unavailable';
   const providerModelLabel = id => ({
+    'nvidia/Nemotron-3_5-Lightning':'NVIDIA Nemotron 3.5 Lightning',
+    'nvidia/Nemotron-3.5-Super-VL':'NVIDIA Nemotron 3.5 Super VL',
     'nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B':'NVIDIA Nemotron 3 Nano',
     'nvidia/nemotron-3-super-120b-a12b':'NVIDIA Nemotron 3 Super',
     'nvidia/Nemotron-3-Ultra-550b-a55b':'NVIDIA Nemotron 3 Ultra'

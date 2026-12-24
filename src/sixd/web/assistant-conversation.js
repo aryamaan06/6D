@@ -7,14 +7,14 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const html=value=>typeof value==='string'?value:'';
   const hints={
-    nano:'Nano suits a short explanation or one narrow evidence question.',
-    super:'Super suits ordinary investigations and follow-up checks.',
+    nano:'Lightning suits a short explanation or one narrow evidence question.',
+    super:'Super VL suits ordinary investigations and follow-up checks.',
     ultra:'Ultra suits a deeper review of related findings or conflicting evidence.'
   };
   function modelHint(id){
     return (Object.hasOwn(hints,id)?hints[id]:'Choose a model for this question.')+' Suggested use, not a guarantee of accuracy.';
   }
-  function modelOptionLabel(id){const labels={nano:'Nemotron 3 Nano — Quick explanations',super:'Nemotron 3 Super — Everyday review',ultra:'Nemotron 3 Ultra — Deeper reasoning'};return Object.hasOwn(labels,id)?labels[id]:'Choose a model';}
+  function modelOptionLabel(id){const labels={nano:'Nemotron 3.5 Lightning — Quick explanations',super:'Nemotron 3.5 Super VL — Everyday review',ultra:'Nemotron 3 Ultra — Deeper reasoning'};return Object.hasOwn(labels,id)?labels[id]:'Choose a model';}
   function matchesContext(record,context){
     if(!record||!context)return false;
     const scope=context.scope==='project'?'project':context.scope==='requirement'?'requirement':null;
